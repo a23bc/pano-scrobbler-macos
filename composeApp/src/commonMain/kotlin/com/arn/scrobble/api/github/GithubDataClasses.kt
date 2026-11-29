@@ -12,7 +12,7 @@ data class GithubReleases(
     val assets: List<GithubReleaseAsset>,
 ) {
     val versionCode
-        get() = tag_name.replace(".", "").toInt()
+        get() = tag_name.substringBefore('-').replace(".", "").toInt()
 
     fun getDownloadUrl(platformSubstring: String): List<GithubReleaseAsset> =
         assets.filter {

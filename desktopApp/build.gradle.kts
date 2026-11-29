@@ -2,6 +2,7 @@ import com.mikepenz.aboutlibraries.plugin.DuplicateMode
 import com.mikepenz.aboutlibraries.plugin.StrictMode
 import org.gradle.kotlin.dsl.support.serviceOf
 import org.jetbrains.compose.reload.gradle.ComposeHotRun
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -17,10 +18,12 @@ val APP_NAME_NO_SPACES = rootProject.extra["APP_NAME_NO_SPACES"] as String
 val RESOURCES_DIR_NAME = rootProject.extra["RESOURCES_DIR_NAME"] as String
 val IS_WINDOWS = rootProject.extra["IS_WINDOWS"] as Boolean
 val IS_LINUX = rootProject.extra["IS_LINUX"] as Boolean
+val IS_MACOS = rootProject.extra["IS_MACOS"] as Boolean
+val IS_MACOS_CROSS_BUILD = rootProject.extra["IS_MACOS_CROSS_BUILD"] as Boolean
 val IS_X64 = rootProject.extra["IS_X64"] as Boolean
 val IS_ARM64 = rootProject.extra["IS_ARM64"] as Boolean
 
-val needsGraalvm = gradle.startParameter.taskNames.any { requested ->
+val needsGraalvm = !IS_MACOS && gradle.startParameter.taskNames.any { requested ->
     requested.substringAfterLast(":").contains("packageNativeImage", ignoreCase = true)
 }
 
@@ -36,9 +39,10 @@ dependencies {
     implementation(projects.composeApp)
 }
 
-fun commonJvmArgs(): List<String> {
+fun commonJvmArgs(developmentResources: Boolean = true): List<String> {
     val libPath = File(
-        project.layout.projectDirectory.dir("resources").asFile,
+        if (IS_MACOS) layout.buildDirectory.dir("native-libs").get().asFile
+        else project.layout.projectDirectory.dir("resources").asFile,
         RESOURCES_DIR_NAME
     ).absolutePath
 
@@ -48,8 +52,9 @@ fun commonJvmArgs(): List<String> {
     ).absolutePath
 
     return listOfNotNull(
-        "-Dpano.native.components.path=$libPath",
-        "-Dpano.icons.path=$iconsPath",
+        if (developmentResources) "-Dpano.native.components.path=$libPath" else null,
+        if (developmentResources) "-Dpano.icons.path=$iconsPath" else null,
+        if (IS_MACOS) "-Dapple.awt.application.name=Pano Scrobbler" else null,
         "--enable-native-access=ALL-UNNAMED",
         if (IS_LINUX) "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED" else null,
         "-Dfile.encoding=UTF-8",
@@ -64,13 +69,47 @@ fun commonJvmArgs(): List<String> {
 compose.desktop {
     application {
         mainClass = "com.arn.scrobble.main.MainKt"
-        jvmArgs += commonJvmArgs()
+        if (IS_MACOS) {
+            // Package the same Java version used to compile the desktop classes.
+            javaHome = javaToolchains.launcherFor {
+                languageVersion = JavaLanguageVersion.of(25)
+            }.get().metadata.installationPath.asFile.absolutePath
+        }
+        jvmArgs += commonJvmArgs(developmentResources = !IS_MACOS)
 //        args += "-m"
 
         nativeDistributions {
             packageVersion = VER_NAME
             vendor = "kawaiiDango"
-            packageName = APP_NAME_NO_SPACES
+            packageName = if (IS_MACOS) "Pano Scrobbler" else APP_NAME_NO_SPACES
+            if (IS_MACOS) {
+                targetFormats(TargetFormat.Dmg)
+                // Temurin's linkable runtime cannot repackage jdk.jlink itself.
+                modules(
+                    "java.se", "jdk.unsupported", "jdk.crypto.ec", "jdk.crypto.cryptoki",
+                    "jdk.charsets", "jdk.localedata", "jdk.management",
+                    "jdk.security.auth", "jdk.zipfs", "jdk.net"
+                )
+                appResourcesRootDir.set(layout.buildDirectory.dir("macos-app-resources"))
+                macOS {
+                    packageName = "Pano Scrobbler"
+                    bundleID = APP_ID
+                    appCategory = "public.app-category.music"
+                    minimumSystemVersion = "14.0"
+                    iconFile.set(layout.buildDirectory.file("macos/Pano.icns"))
+                    entitlementsFile.set(layout.projectDirectory.file("macos/entitlements.plist"))
+                    signing {
+                        sign.set(providers.gradleProperty("macos.sign").map(String::toBoolean).orElse(false))
+                        providers.environmentVariable("MACOS_SIGNING_IDENTITY").orNull?.let { identity.set(it) }
+                    }
+                    infoPlist {
+                        extraKeysRawXml = """
+                            <key>NSAppleEventsUsageDescription</key>
+                            <string>Pano Scrobbler reads Music and Spotify playback to scrobble the songs you choose.</string>
+                        """.trimIndent()
+                    }
+                }
+            }
         }
     }
 }
@@ -90,6 +129,8 @@ tasks.withType<ComposeHotRun>().configureEach {
             System.getenv("XDG_DATA_HOME")?.ifEmpty { null }
                 ?: (System.getProperty("user.home") + "/.local/share")
         }
+
+        IS_MACOS -> System.getProperty("user.home") + "/Library/Application Support"
 
         else -> throw IllegalStateException("unsupported os")
     }
@@ -264,7 +305,7 @@ graalvmNative {
     }
 }
 
-tasks.register<Sync>("packageNativeImage") {
+if (!IS_MACOS) tasks.register<Sync>("packageNativeImage") {
     dependsOn("nativeCompile")
 
     finalizedBy(
@@ -384,6 +425,98 @@ tasks.register<Sync>("packageNativeImage") {
             File(outputDir, fileName).takeIf { it.exists() }?.delete()
         }
     }
+}
+
+if (IS_MACOS) {
+    val macosLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+    val macosNativeOutputDir = layout.buildDirectory.dir("native-libs/$RESOURCES_DIR_NAME")
+    val macosIconFile = layout.buildDirectory.file("macos/Pano.icns")
+    val buildMacosNative = tasks.register<Exec>("buildMacosNative") {
+        inputs.dir("macos")
+        inputs.property("targetArch", RESOURCES_DIR_NAME)
+        inputs.file(rootProject.file("fastlane/metadata/android/en-US/images/icon.png"))
+        outputs.dir(macosNativeOutputDir)
+        outputs.file(macosIconFile)
+        commandLine("bash", "macos/build-native.sh",
+            macosNativeOutputDir.get().asFile.absolutePath,
+            macosIconFile.get().asFile.absolutePath,
+            if (IS_ARM64) "arm64" else "x86_64")
+        doFirst {
+            environment("JAVA_HOME", macosLauncher.get().metadata.installationPath.asFile.absolutePath)
+        }
+    }
+    val prepareMacosResources = tasks.register<Sync>("prepareMacosResources") {
+        dependsOn(buildMacosNative)
+        from(rootProject.file("LICENSE")) { into("common") }
+        from(layout.buildDirectory.dir("native-libs/$RESOURCES_DIR_NAME")) {
+            into("common/$RESOURCES_DIR_NAME")
+        }
+        into(layout.buildDirectory.dir("macos-app-resources"))
+    }
+    tasks.withType<JavaExec>().matching { it.name == "run" }.configureEach {
+        dependsOn(buildMacosNative)
+        jvmArgs(commonJvmArgs())
+    }
+    tasks.withType<ComposeHotRun>().configureEach { dependsOn(buildMacosNative) }
+    project(":composeApp").tasks.matching { it.name == "copyNonXmlValueResourcesForJvmMain" }
+        .configureEach { dependsOn(":desktopApp:exportLibraryDefinitions") }
+    tasks.matching { it.name in setOf("createDistributable", "packageDmg", "prepareAppResources") }
+        .configureEach { dependsOn(prepareMacosResources) }
+    val macosDmgFileName = "$APP_NAME_NO_SPACES-$RESOURCES_DIR_NAME.dmg"
+    if (IS_MACOS_CROSS_BUILD) {
+        val targetJdk = file(providers.gradleProperty("macos.targetJdk").orNull
+            ?: throw GradleException("Cross packaging requires -Pmacos.targetJdk=/path/to/target/JDK/Contents/Home"))
+        val targetRuntime = providers.gradleProperty("macos.targetRuntime").orNull?.let(::file)
+            ?: targetJdk
+        val skikoRuntime = configurations.named("runtimeClasspath").get().incoming.artifactView {
+            componentFilter { id ->
+                id is ModuleComponentIdentifier && id.group == "org.jetbrains.skiko" &&
+                    id.module == "skiko-awt-runtime-all"
+            }
+        }.files
+        val sourceApp = layout.buildDirectory.dir("compose/binaries/main/app/Pano Scrobbler.app")
+        val crossPackageDir = layout.buildDirectory.dir("cross-package")
+        val dmgFile = rootProject.layout.projectDirectory.file("dist/$macosDmgFileName")
+        tasks.register<Exec>("packageMacos") {
+            group = "distribution"
+            description = "Cross-package a macOS DMG using a target-architecture JDK and runtime."
+            dependsOn("createDistributable")
+            inputs.dir(sourceApp)
+            inputs.file("macos/package-cross.py")
+            inputs.file("macos/entitlements.plist")
+            inputs.file(File(targetJdk, "lib/modules"))
+            inputs.dir(targetRuntime)
+            inputs.files(skikoRuntime)
+            inputs.property("targetArch", RESOURCES_DIR_NAME)
+            // The sibling Applications symlink must not make Gradle hash every installed app.
+            outputs.dir(crossPackageDir.map { it.dir("Pano Scrobbler.app") })
+            outputs.file(dmgFile)
+            outputs.file(dmgFile.asFile.resolveSibling("$macosDmgFileName.sha256"))
+            commandLine("python3", "macos/package-cross.py",
+                "--source-app", sourceApp.get().asFile.absolutePath,
+                "--output-dir", crossPackageDir.get().asFile.absolutePath,
+                "--dmg", dmgFile.asFile.absolutePath,
+                "--arch", if (IS_ARM64) "arm64" else "x86_64",
+                "--target-jdk", targetJdk.absolutePath,
+                "--target-runtime", targetRuntime.absolutePath,
+                "--host-jdk", macosLauncher.get().metadata.installationPath.asFile.absolutePath,
+                "--skiko-jar", skikoRuntime.singleFile.absolutePath,
+                "--entitlements", file("macos/entitlements.plist").absolutePath)
+        }
+    } else {
+        tasks.register<Copy>("packageMacos") {
+            group = "distribution"
+            description = "Build a macOS DMG with the bundled JVM and native integration."
+            dependsOn("packageDmg")
+            from(layout.buildDirectory.dir("compose/binaries/main/dmg")) { include("*.dmg") }
+            into(rootProject.layout.projectDirectory.dir("dist"))
+            rename { macosDmgFileName }
+        }
+    }
+    // Keep the documented desktop entry point working on every supported platform.
+    tasks.register("packageNativeImage") { dependsOn("packageMacos") }
 }
 
 aboutLibraries {

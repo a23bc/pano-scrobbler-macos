@@ -56,7 +56,8 @@ actual fun WebViewScreen(
                     proxy.host to proxy.port
 
                 // GTK4 webview supports auth
-                proxy.type != MainPrefs.ProxyPrefs.Type.SYSTEM && proxy.hasAuth && DesktopStuff.IS_LINUX -> {
+                proxy.type != MainPrefs.ProxyPrefs.Type.SYSTEM && proxy.hasAuth &&
+                        (DesktopStuff.IS_LINUX || DesktopStuff.IS_MACOS && proxy.type == MainPrefs.ProxyPrefs.Type.HTTP) -> {
                     val url = HttpUrl.Builder()
                         .scheme("http")
                         .host(proxy.host)

@@ -8,8 +8,11 @@ import kotlinx.serialization.descriptors.element
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -113,4 +116,17 @@ object ApiErrorDeserializer : KSerializer<ApiErrorResponse> {
         return apiErrorResponse
     }
 
+}
+
+/** Decode an API error only when the response has the standard error envelope. */
+fun JsonElement.toApiErrorResponseOrNull(json: Json): ApiErrorResponse? {
+    val response = this as? JsonObject ?: return null
+    if ("error" !in response) return null
+    return try {
+        json.decodeFromJsonElement<ApiErrorResponse>(response)
+    } catch (_: SerializationException) {
+        null
+    } catch (_: NumberFormatException) {
+        null
+    }
 }

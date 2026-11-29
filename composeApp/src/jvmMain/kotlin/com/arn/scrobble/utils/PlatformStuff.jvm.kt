@@ -45,7 +45,7 @@ actual object PlatformStuff {
 
     actual const val supportsDynamicColors = false
 
-    actual const val supportsBlur = true
+    actual const val supportsBlur = !DesktopStuff.IS_MACOS
 
     actual const val isDesktop = true
 
@@ -57,10 +57,11 @@ actual object PlatformStuff {
 
     actual val appIdPlaceholder
         get() =
-            if (DesktopStuff.IS_LINUX)
-                "<MPRIS_ID>"
-            else
-                "<AUMID>"
+            when {
+                DesktopStuff.IS_LINUX -> "<MPRIS_ID>"
+                DesktopStuff.IS_MACOS -> "<bundle identifier>"
+                else -> "<AUMID>"
+            }
 
 
     actual val filesDir by lazy {

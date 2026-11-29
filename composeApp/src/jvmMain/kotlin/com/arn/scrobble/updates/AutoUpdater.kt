@@ -200,8 +200,24 @@ object AutoUpdater {
                 linux(asset.browser_download_url, sha256Hex)
             }
 
+            DesktopStuff.IS_MACOS -> {
+                val asset = downloadUrl.find { it.name.endsWith(".dmg") } ?: return null
+                val sha256Hex = asset.digest.removePrefix("sha256:")
+                if (!sha256Hex.matches(Regex("[a-fA-F0-9]{64}"))) return null
+                val destination = File(DesktopStuff.appDataRoot, "updates/pano-scrobbler-update.dmg")
+                destination.parentFile.mkdirs()
+                if (destination.exists() && verify(destination, sha256Hex.lowercase()))
+                    destination
+                else if (download(asset.browser_download_url, destination) && verify(destination, sha256Hex.lowercase()))
+                    destination
+                else {
+                    destination.delete()
+                    null
+                }
+            }
+
             else -> {
-                null // MacOS not supported
+                null
             }
         }
 
@@ -210,7 +226,7 @@ object AutoUpdater {
         val step = 30.seconds
 
         // this is needed on Windows while Defender is scanning the file
-        if (file != null) {
+        if (file != null && DesktopStuff.IS_WINDOWS) {
             while (PanoNativeComponents.isFileLockedWindows(file.absolutePath) && waitTime > 0.seconds) {
                 Logger.i { "Update file is locked" }
                 delay(step)

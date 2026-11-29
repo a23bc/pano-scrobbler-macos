@@ -372,6 +372,11 @@
     <string name="automation" comment="automation apps like Tasker on Android, or commandline on desktop">Control Pano Scrobbler from automation apps</string>
     <string name="country_for_api" formatted="true" comment="%1$s is the name of the streaming service, like Spotify, Apple Music">Country for %1$s metadata</string>
     <string name="login_in_browser">Complete the login in the browser window</string>
+    <string name="open_in_browser">Open in browser</string>
+    <string name="browser_login_wait">Sign in and allow access in your browser. Pano will finish signing in automatically.</string>
+    <string name="browser_login_forbidden">The service blocked the app’s connection (HTTP 403). Check your network or proxy settings, then retry.</string>
+    <string name="browser_login_timeout">Authorization timed out. Retry to open a new sign-in request in your browser.</string>
+    <string name="librefm_not_configured">This build needs a valid Libre.fm API key before you can sign in.</string>
     <string name="edit_no_save" comment="used in the edit dialog to not remember the edit">This will not be saved for future scrobbles</string>
     <string name="also_available_on" formatted="true" comment="%1$s is the platform name, like Android, PC">Get this app on %1$s</string>
     <string name="first_artist" comment="scrobble the first artist from a comma separated string of artists for example">Use the first artist only</string>

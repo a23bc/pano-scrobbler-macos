@@ -25,6 +25,23 @@ Publisher" is normal.
 
 The installer also has an "extract only, no install" mode for portable use.
 
+### macOS:
+
+macOS 14 or later, on Apple Silicon or Intel. Build the app and DMG with
+[the macOS build instructions](desktopApp/macos/README.md). The DMG includes a Java runtime.
+
+[Download Apple Silicon (ARM64) DMG](https://github.com/a23bc/pano-scrobbler/releases/latest/download/pano-scrobbler-macos-arm64.dmg) · [Download Intel (x64) DMG](https://github.com/a23bc/pano-scrobbler/releases/latest/download/pano-scrobbler-macos-x64.dmg)
+
+**Unofficial community build:** the macOS port is maintained in this fork and is
+not an officially supported upstream platform. Compatibility is still being
+tested, so some features may be incomplete or behave unexpectedly. Current
+playback integrations are limited to Music.app and Spotify. The packages are
+not Developer ID signed or notarized, so macOS may show security warnings.
+
+The macOS integration scrobbles from **Music.app (Apple Music)** and **Spotify**.
+Open a player, enable it in Pano's app list, and allow access when macOS asks for
+Automation permission. Other players and browser tabs are not supported yet.
+
 ### Linux:
 
 [![Install from AUR](img/aur.svg)](https://aur.archlinux.org/packages/pano-scrobbler-bin)
@@ -110,7 +127,7 @@ you **automatic updates**.
 
 ## Features:
 
-### For all platforms (Windows, Linux, Android, Android TV):
+### For all platforms (Windows, macOS, Linux, Android, Android TV):
 
 - No ads ever
 - Scrobbles to Lastfm, Librefm, ListenBrainz, teal.fm, Pleroma and other compatible services

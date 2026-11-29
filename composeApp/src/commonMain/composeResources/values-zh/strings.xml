@@ -350,6 +350,11 @@
     <string name="automation" comment="automation apps like Tasker on Android, or commandline on desktop">从自动化应用控制Pano Scrobbler</string>
     <string name="country_for_api" formatted="true" comment="%1$s is the name of the streaming service, like Spotify, Apple Music">%1$s 元数据区域</string>
     <string name="login_in_browser">在浏览器窗口完成登录</string>
+    <string name="open_in_browser">在浏览器中打开</string>
+    <string name="browser_login_wait">请在浏览器中登录并允许访问，Pano 会自动完成登录。</string>
+    <string name="browser_login_forbidden">服务拒绝了应用的连接（HTTP 403）。请检查网络或代理设置后重试。</string>
+    <string name="browser_login_timeout">等待授权超时。请点击重试，在浏览器中重新发起登录。</string>
+    <string name="librefm_not_configured">此版本需要配置有效的 Libre.fm API key，才能登录 Libre.fm。</string>
     <string name="edit_no_save" comment="used in the edit dialog to not remember the edit">这将不会保存到将来的抓取中</string>
     <string name="also_available_on" formatted="true" comment="%1$s is the platform name, like Android, PC">在 %1$s 上获取此应用</string>
     <string name="first_artist" comment="scrobble the first artist from a comma separated string of artists for example">仅使用第一个艺人</string>

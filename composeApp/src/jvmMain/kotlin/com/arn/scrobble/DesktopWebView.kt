@@ -23,7 +23,8 @@ object DesktopWebView {
 
     @Suppress("UnsafeDynamicallyLoadedCode")
     fun load() {
-        System.load(DesktopStuff.getLibraryPath("native_webview"))
+        val library = if (DesktopStuff.IS_MACOS) "pano_native_components" else "native_webview"
+        System.load(DesktopStuff.getLibraryPath(library))
     }
 
     fun init() {

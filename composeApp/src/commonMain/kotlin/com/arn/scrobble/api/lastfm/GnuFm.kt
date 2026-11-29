@@ -15,8 +15,10 @@ import io.ktor.client.request.setBody
 import io.ktor.client.request.url
 
 class GnuFm(userAccount: UserAccountSerializable) : LastFm(userAccount) {
-    override val apiKey: String = Stuff.LIBREFM_KEY
-    override val apiSecret: String = Stuff.LIBREFM_KEY
+    override val apiKey: String = if (userAccount.type == AccountType.LIBREFM)
+        LibrefmCredentials.apiKey else Stuff.GNUFM_KEY
+    override val apiSecret: String = if (userAccount.type == AccountType.LIBREFM)
+        LibrefmCredentials.apiSecret else Stuff.GNUFM_KEY
 
     override suspend fun delete(track: Track): Result<Unit> {
         val params = mapOf(
@@ -83,8 +85,8 @@ class GnuFm(userAccount: UserAccountSerializable) : LastFm(userAccount) {
             username: String,
             password: String,
         ): Result<Session> {
-            val apiKey = Stuff.LIBREFM_KEY
-            val apiSecret = Stuff.LIBREFM_KEY
+            val apiKey = Stuff.GNUFM_KEY
+            val apiSecret = Stuff.GNUFM_KEY
 
             return Requesters.lastfmUnauthedRequester.getMobileSession(
                 apiRoot,

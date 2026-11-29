@@ -8,6 +8,10 @@ Fill these values in local.properties
 # // https://www.last.fm/api/account/create
 lastfm.key=
 lastfm.secret=
+# Optional Libre.fm credentials from https://libre.fm/api-keys.php
+librefm.key=
+# If no separate secret was issued, leave this empty to use the API key.
+librefm.secret=
 # // https://developer.spotify.com/dashboard/
 spotify.refreshToken=<base64 encoded client_id:client_secret>
 ```
@@ -66,6 +70,12 @@ release.storePassword=
   Google Play Review API as its non-free dependencies
 
 ### For desktop:
+
+For **macOS**, see [the macOS build guide](desktopApp/macos/README.md).
+It builds the native integration in this repository and uses a bundled JVM,
+so the external native-components repository and GraalVM are not required.
+
+For **Windows and Linux**:
 
 - Compile the native lib https://github.com/kawaiiDango/pano-native-components
 

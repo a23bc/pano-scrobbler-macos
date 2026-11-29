@@ -7,6 +7,11 @@ on:
         description: 'Upload to GitHub Releases?'
         required: false
         default: false
+      release-tag:
+        type: string
+        description: 'Optional release tag override for fork builds (for example, 447-macos); does not change the app version'
+        required: false
+        default: ''
 jobs:
   build:
     name: Build on ${{ matrix.os }}
@@ -158,8 +163,40 @@ jobs:
           path: dist/*.exe
           archive: false
 
+  build-macos:
+    name: Build macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: Test macOS native integration without accounts
+        run: bash desktopApp/macos/test-native.sh
+      - name: Configure API keys
+        env:
+          LOCAL_PROPERTIES: ${{ secrets.LOCAL_PROPERTIES }}
+        run: printf '%s\n' "$LOCAL_PROPERTIES" > local.properties
+      - name: Package macOS application and DMG
+        run: ./gradlew :desktopApp:packageMacos :composeApp:jvmTest --tests com.arn.scrobble.MacosSqliteTest --no-daemon
+      - name: Upload macOS DMG
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/pano-scrobbler-macos-${{ matrix.arch }}.dmg
+          archive: false
+
   upload-release:
-    needs: [ build ]
+    needs: [ build, build-macos ]
     runs-on: windows-2025-vs2026
     if: ${{ inputs.upload-release == true }}
     steps:
@@ -168,14 +205,24 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release-tag }}
         run: |
           verCode="$(gh api -H "Accept: application/vnd.github.raw" "/repos/${GITHUB_REPOSITORY}/contents/version.txt?ref=${GITHUB_SHA}")"
           verCode="$(echo "$verCode" | tr -d '\r\n' | xargs)"
           verName="$((verCode / 100)).$((verCode % 100))"
           echo "verCode=$verCode" >> "$GITHUB_OUTPUT"
           echo "verName=$verName" >> "$GITHUB_OUTPUT"
+          releaseTag="$RELEASE_TAG"
+          if [ -z "$releaseTag" ]; then
+            if [ "$GITHUB_REPOSITORY" = "kawaiiDango/pano-scrobbler" ]; then
+              releaseTag="$verCode"
+            else
+              releaseTag="${verCode}-macos"
+            fi
+          fi
+          echo "releaseTag=$releaseTag" >> "$GITHUB_OUTPUT"
           
-          changelogFooter=$'\n\n---\n\n#### Prefer getting the Linux and Android builds from an OS-specific repository listed on [README.md](https://github.com/kawaiiDango/pano-scrobbler/blob/main/README.md)'
+          changelogFooter=$'\n\n---\n\n#### Prefer getting the Linux and Android builds from an OS-specific repository listed on [README.md](https://github.com/'"$GITHUB_REPOSITORY"'/blob/'"$GITHUB_SHA"'/README.md)'
           
           changelog="$(gh api -H "Accept: application/vnd.github.raw" "/repos/${GITHUB_REPOSITORY}/contents/changelog-minor.md?ref=${GITHUB_SHA}")"
           if [ -z "$(echo "$changelog" | tr -d '[:space:]')" ]; then
@@ -197,13 +244,14 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ steps.release_metadata.outputs.verCode }}
+          tag_name: ${{ steps.release_metadata.outputs.releaseTag }}
           target_commitish: ${{ github.sha }}
           name: ${{ steps.release_metadata.outputs.verName }}
           body: ${{ steps.release_metadata.outputs.changelog }}
           files: dist/*.*
 
       - name: Dispatch static site build
+        if: ${{ github.repository == 'kawaiiDango/pano-scrobbler' }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -213,11 +261,13 @@ jobs:
             -F event_type='static_site'
 
       - name: Install WingetCreate
+        if: ${{ github.repository == 'kawaiiDango/pano-scrobbler' }}
         shell: bash
         run: |
           winget install --id Microsoft.WingetCreate --accept-package-agreements --accept-source-agreements --disable-interactivity
 
       - name: Submit to winget-pkgs
+        if: ${{ github.repository == 'kawaiiDango/pano-scrobbler' }}
         env:
           WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_CREATE_GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.WINGET_CREATE_GITHUB_TOKEN }}

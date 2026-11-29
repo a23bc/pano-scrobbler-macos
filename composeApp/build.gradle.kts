@@ -30,7 +30,10 @@ plugins {
 val isReleaseBuild = gradle.startParameter.taskNames.any {
     it.contains("release", ignoreCase = true) ||
             it.contains("packageUberJarForCurrentOS", ignoreCase = true) ||
-            it.contains("packageNativeImage", ignoreCase = true)
+            it.contains("packageNativeImage", ignoreCase = true) ||
+            it.contains("packageMac", ignoreCase = true) ||
+            it.contains("packageDmg", ignoreCase = true) ||
+            it.contains("createDistributable", ignoreCase = true)
 }
 
 val APP_ID = rootProject.extra["APP_ID"] as String
@@ -41,6 +44,7 @@ val APP_NAME_NO_SPACES = rootProject.extra["APP_NAME_NO_SPACES"] as String
 val RESOURCES_DIR_NAME = rootProject.extra["RESOURCES_DIR_NAME"] as String
 val IS_WINDOWS = rootProject.extra["IS_WINDOWS"] as Boolean
 val IS_LINUX = rootProject.extra["IS_LINUX"] as Boolean
+val IS_MACOS = rootProject.extra["IS_MACOS"] as Boolean
 
 val localProperties = gradleLocalProperties(rootDir, project.providers)
 
@@ -133,6 +137,7 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation("io.ktor:ktor-client-mock:${libs.versions.ktor.get()}")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.coroutines.get()}")
         }
 
         jvmMain.dependencies {
@@ -148,6 +153,24 @@ kotlin {
     }
 }
 
+if (IS_MACOS && rootProject.extra["IS_X64"] as Boolean) {
+    // Newer SQLite artifacts omit Intel macOS. The 2.6.2 native bridge uses
+    // the same JNI contract; add only its missing binary, never its Java classes.
+    val intelSqliteNative = configurations.create("macosIntelSqliteNative") {
+        isCanBeConsumed = false
+        isTransitive = false
+    }
+    dependencies.add(intelSqliteNative.name, "androidx.sqlite:sqlite-bundled-jvm:2.6.2@jar")
+    val unpackIntelSqlite = tasks.register<Sync>("unpackMacosIntelSqlite") {
+        from(zipTree(intelSqliteNative.elements.map { it.single().asFile })) {
+            include("natives/osx_x64/libsqliteJni.dylib")
+            include("META-INF/androidx/sqlite/sqlite-bundled/LICENSE.txt")
+        }
+        into(layout.buildDirectory.dir("generated/macos-intel-sqlite"))
+    }
+    kotlin.sourceSets.named("jvmMain") { resources.srcDir(unpackIntelSqlite) }
+}
+
 
 dependencies {
     add("kspAndroid", libs.room.compiler)
@@ -161,7 +184,7 @@ room3 {
 
 buildkonfig {
     fun xor(text: String, key: String): String {
-        require(text.isNotEmpty()) { "Key bytes must not be empty" }
+        require(key.isNotEmpty()) { "Key bytes must not be empty" }
         val data = text.toByteArray()
         val keyBytes = key.toByteArray()
         val out = ByteArray(data.size)
@@ -193,6 +216,10 @@ buildkonfig {
         val lastfmSecret = localProperties.getProperty("lastfm.secret")
             ?: throw IllegalStateException("lastfm.secret not found in local.properties")
 
+        val librefmKey = localProperties.getProperty("librefm.key", "").trim()
+        val librefmSecret = localProperties.getProperty("librefm.secret", "").trim()
+            .ifEmpty { librefmKey }
+
         val spotifyRefreshToken = localProperties.getProperty("spotify.refreshToken")
             ?: throw IllegalStateException("spotify.refreshToken not found in local.properties")
 
@@ -208,6 +235,8 @@ buildkonfig {
             xor(lastfmSecret, APP_ID),
             const = true
         )
+        buildConfigField(STRING, "LIBREFM_KEY", xor(librefmKey, APP_ID), const = true)
+        buildConfigField(STRING, "LIBREFM_SECRET", xor(librefmSecret, APP_ID), const = true)
         buildConfigField(
             STRING,
             "SPOTIFY_REFRESH_TOKEN",
@@ -226,6 +255,7 @@ buildkonfig {
         create("jvm") {
             buildConfigField(BOOLEAN, "IS_WINDOWS", IS_WINDOWS.toString(), const = true)
             buildConfigField(BOOLEAN, "IS_LINUX", IS_LINUX.toString(), const = true)
+            buildConfigField(BOOLEAN, "IS_MACOS", IS_MACOS.toString(), const = true)
             buildConfigField(STRING, "OS_ARCH", RESOURCES_DIR_NAME, const = true)
         }
     }

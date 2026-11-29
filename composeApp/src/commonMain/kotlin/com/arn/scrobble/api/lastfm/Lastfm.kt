@@ -671,12 +671,12 @@ open class LastFm(userAccount: UserAccountSerializable) : Scrobblable(userAccoun
             val apiKey = if (userAccountTemp.type == AccountType.LASTFM)
                 Requesters.lastfmUnauthedRequester.apiKey
             else
-                Stuff.LIBREFM_KEY
+                LibrefmCredentials.apiKey
 
             val apiSecret = if (userAccountTemp.type == AccountType.LASTFM)
                 Requesters.lastfmUnauthedRequester.apiSecret
             else
-                Stuff.LIBREFM_KEY
+                LibrefmCredentials.apiSecret
 
             val apiRoot = userAccountTemp.apiRoot ?: Stuff.LASTFM_API_ROOT
 

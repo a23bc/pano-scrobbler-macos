@@ -216,6 +216,19 @@ fun main(args: Array<String>) {
     init()
     initHeadlessResourceEnvironment()
 
+    if (DesktopStuff.IS_MACOS && java.awt.Desktop.isDesktopSupported()) {
+        val desktop = java.awt.Desktop.getDesktop()
+        if (desktop.isSupported(java.awt.Desktop.Action.APP_EVENT_REOPENED))
+            desktop.addAppEventListener(java.awt.desktop.AppReopenedListener {
+                PanoTrayUtils.onTrayMenuItemClickedFn(PanoTrayUtils.ItemId.Open.name)
+            })
+        if (desktop.isSupported(java.awt.Desktop.Action.APP_QUIT_HANDLER))
+            desktop.setQuitHandler { _, response ->
+                response.cancelQuit()
+                PanoTrayUtils.onTrayMenuItemClickedFn(PanoTrayUtils.ItemId.Exit.name)
+            }
+    }
+
     // ------------------------------- shutdown hook
 
     Runtime.getRuntime().addShutdownHook(Thread {
@@ -547,7 +560,8 @@ fun main(args: Array<String>) {
             }
 
             val isTranslucentAwtWindow = remember {
-                (isTranslucent.value || isBlur.value) && VariantStuff.billingRepository.licenseState.value == LicenseState.VALID
+                !DesktopStuff.IS_MACOS && (isTranslucent.value || isBlur.value) &&
+                        VariantStuff.billingRepository.licenseState.value == LicenseState.VALID
             }
             val minDim = 480
 

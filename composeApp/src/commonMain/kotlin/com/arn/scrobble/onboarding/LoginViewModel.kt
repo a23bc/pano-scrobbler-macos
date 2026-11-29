@@ -9,16 +9,16 @@ import com.arn.scrobble.api.UserAccountSerializable
 import com.arn.scrobble.api.UserAccountTemp
 import com.arn.scrobble.api.UserCached
 import com.arn.scrobble.api.file.FileScrobblable
-import com.arn.scrobble.api.lastfm.ApiException
 import com.arn.scrobble.api.lastfm.GnuFm
 import com.arn.scrobble.api.lastfm.LastFm
+import com.arn.scrobble.api.lastfm.LibrefmCredentials
 import com.arn.scrobble.api.listenbrainz.ListenBrainz
 import com.arn.scrobble.api.pleroma.Pleroma
 import com.arn.scrobble.api.pleroma.PleromaOauthClientCreds
 import com.arn.scrobble.utils.PlatformFile
 import com.arn.scrobble.utils.Stuff
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -27,10 +27,8 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import pano_scrobbler.composeapp.generated.resources.Res
 import pano_scrobbler.composeapp.generated.resources.failed_encode_url
+import pano_scrobbler.composeapp.generated.resources.librefm_not_configured
 import pano_scrobbler.composeapp.generated.resources.required_fields_empty
-import java.io.IOException
-import java.net.UnknownHostException
-import kotlin.time.Duration.Companion.seconds
 
 class LoginViewModel : ViewModel() {
     private val _result = MutableSharedFlow<Result<Unit>>()
@@ -40,6 +38,11 @@ class LoginViewModel : ViewModel() {
 
     private val _tokenResult = MutableStateFlow<Result<String>?>(null)
     val tokenResult = _tokenResult.asStateFlow()
+
+    private val _browserLoginResult = MutableStateFlow<Result<Unit>?>(null)
+    val browserLoginResult = _browserLoginResult.asStateFlow()
+    private var tokenJob: Job? = null
+    private var browserLoginJob: Job? = null
 
     private var tealLoginJob: kotlinx.coroutines.Job? = null
 
@@ -116,15 +119,29 @@ class LoginViewModel : ViewModel() {
     }
 
 
-    fun fetchToken(userAccountTemp: UserAccountTemp, apiKey: String, apiSecret: String) {
-        if (_tokenResult.value != null) return
+    fun fetchToken(
+        userAccountTemp: UserAccountTemp,
+        apiKey: String,
+        apiSecret: String,
+        forceRefresh: Boolean = false,
+    ) {
+        if (tokenJob?.isActive == true || !forceRefresh && _tokenResult.value != null) return
 
-        viewModelScope.launch(Dispatchers.IO) {
-            _tokenResult.value = Requesters.lastfmUnauthedRequester.getToken(
-                userAccountTemp.apiRoot ?: Stuff.LASTFM_API_ROOT,
-                apiKey,
-                apiSecret,
-            ).map { it.token }
+        browserLoginJob?.cancel()
+        _browserLoginResult.value = null
+        _tokenResult.value = null
+        tokenJob = viewModelScope.launch(Dispatchers.IO) {
+            _tokenResult.value = if (userAccountTemp.type == AccountType.LIBREFM &&
+                !LibrefmCredentials.isConfigured
+            ) {
+                Result.failure(IllegalStateException(getString(Res.string.librefm_not_configured)))
+            } else {
+                Requesters.lastfmUnauthedRequester.getToken(
+                    userAccountTemp.apiRoot ?: Stuff.LASTFM_API_ROOT,
+                    apiKey,
+                    apiSecret,
+                ).map { it.token }
+            }
         }
     }
 
@@ -208,30 +225,14 @@ class LoginViewModel : ViewModel() {
         userAccountTemp: UserAccountTemp,
         token: String,
     ) {
-        viewModelScope.launch {
-            // try every 3 seconds for 2 minutes
-            var tryAgainTimeout = System.currentTimeMillis() + 120_000L
+        if (browserLoginJob?.isActive == true || _browserLoginResult.value?.isSuccess == true) return
 
-            while (tryAgainTimeout > System.currentTimeMillis()) {
-                val result = LastFm.authAndGetSession(
+        _browserLoginResult.value = null
+        browserLoginJob = viewModelScope.launch {
+            _browserLoginResult.value = awaitLastfmAuthorization {
+                LastFm.authAndGetSession(
                     userAccountTemp.copy(authKey = token),
-                )
-
-                // 14 - This token has not been authorized
-                if (
-                    result.isFailure && ((result.exceptionOrNull() as? ApiException)?.code == 14 ||
-                            (result.exceptionOrNull() is UnknownHostException))
-                ) {
-                    delay(8.seconds)
-                    val hasTimeLeft = tryAgainTimeout - System.currentTimeMillis() > 0
-
-                    if (!hasTimeLeft) {
-                        _result.emit(Result.failure(IOException("Timeout waiting for authorization")))
-                    }
-                } else {
-                    _result.emit(result.map { })
-                    tryAgainTimeout = 0 // stop trying
-                }
+                ).map { }
             }
         }
     }

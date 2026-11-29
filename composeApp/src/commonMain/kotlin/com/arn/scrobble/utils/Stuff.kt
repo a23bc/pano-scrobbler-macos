@@ -57,7 +57,7 @@ object Stuff {
     const val TYPE_TRACKS = 3
     const val TYPE_ALBUM_ARTISTS = 4
     const val TYPE_LOVES = 5
-    const val LIBREFM_KEY = "panoScrobbler"
+    const val GNUFM_KEY = "panoScrobbler"
     const val FRIENDS_RECENTS_DELAY = 800L
     const val MAX_PATTERNS = 50
     const val MAX_PATTERNS_HIGH = 300

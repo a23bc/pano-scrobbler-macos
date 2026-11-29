@@ -11,16 +11,18 @@ actual suspend fun doAfterUpdateCheck(releases: GithubReleases): UpdateAction? {
 
     return UpdateAction(
         urlOrFilePath = updateFile.absolutePath,
-        version = releases.tag_name.let {
-            val verCode = it.toInt()
-            "${verCode / 100}.${verCode % 100}"
-        },
+        version = releases.versionCode.let { "${it / 100}.${it % 100}" },
         changelog = releases.body,
     )
 }
 
 actual fun runUpdateAction(updateAction: UpdateAction) {
     try {
+        if (DesktopStuff.IS_MACOS) {
+            // Finder mounts the verified disk image; the user replaces the app after quitting.
+            ProcessBuilder("/usr/bin/open", updateAction.urlOrFilePath).start()
+            return
+        }
         if (DesktopStuff.IS_WINDOWS) {
             ProcessBuilder(updateAction.urlOrFilePath)
                 .start()

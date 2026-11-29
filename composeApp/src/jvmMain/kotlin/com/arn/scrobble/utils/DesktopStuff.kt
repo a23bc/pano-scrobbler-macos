@@ -11,6 +11,7 @@ import java.net.URISyntaxException
 object DesktopStuff {
     const val IS_WINDOWS = BuildKonfig.IS_WINDOWS
     const val IS_LINUX = BuildKonfig.IS_LINUX
+    const val IS_MACOS = BuildKonfig.IS_MACOS
 
     private lateinit var cmdlineArgs: CmdlineArgs
 
@@ -106,6 +107,8 @@ object DesktopStuff {
                     ?: (System.getProperty("user.home") + "/.local/share")
             }
 
+            IS_MACOS -> System.getProperty("user.home") + "/Library/Application Support"
+
             else -> {
                 throw IllegalStateException("Unsupported OS")
             }
@@ -157,17 +160,24 @@ object DesktopStuff {
         System.setProperty("skiko.rendering.useScreenMenuBar", false.toString())
         System.setProperty("skiko.linux.autodpi", true.toString())
         System.setProperty("compose.application.configure.swing.globals", true.toString())
+        if (IS_MACOS) {
+            System.setProperty("apple.awt.application.name", BuildKonfig.APP_NAME)
+            System.setProperty("apple.laf.useScreenMenuBar", "true")
+        }
     }
 
     fun getLibraryPath(name: String): String {
         val libDir = System.getProperty("pano.native.components.path")
             ?.ifEmpty { null }
             ?.let { File(it).absolutePath }
+            ?: System.getProperty("compose.application.resources.dir")?.takeIf { IS_MACOS }
+                ?.let { File(it, BuildKonfig.OS_ARCH).absolutePath }
             ?: execDirPath
 
         return when {
             IS_WINDOWS -> "$libDir\\$name.dll"
             IS_LINUX -> "$libDir/lib$name.so"
+            IS_MACOS -> "$libDir/lib$name.dylib"
             else -> throw IllegalStateException("Unsupported OS")
         }
     }

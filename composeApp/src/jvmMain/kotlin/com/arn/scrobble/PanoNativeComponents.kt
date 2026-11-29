@@ -29,6 +29,11 @@ object PanoNativeComponents {
     @Suppress("UnsafeDynamicallyLoadedCode")
     fun load() {
         System.load(DesktopStuff.getLibraryPath("pano_native_components"))
+        if (DesktopStuff.IS_MACOS) {
+            setEnvironmentVariable("PANO_DATA_DIR", DesktopStuff.appDataRoot.absolutePath)
+            // Cocoa UI and the menu bar also need an AWT event loop in --minimized mode.
+            java.awt.Toolkit.getDefaultToolkit()
+        }
     }
 
     fun init() {

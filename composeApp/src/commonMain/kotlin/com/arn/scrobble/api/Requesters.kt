@@ -13,6 +13,7 @@ import com.arn.scrobble.api.lastfm.LastFmUnauthedRequester
 import com.arn.scrobble.api.lastfm.PageAttr
 import com.arn.scrobble.api.lastfm.PageEntries
 import com.arn.scrobble.api.lastfm.PageResult
+import com.arn.scrobble.api.toApiErrorResponseOrNull
 import com.arn.scrobble.api.spotify.SpotifyRequester
 import com.arn.scrobble.imageloader.PanoImageLoader
 import com.arn.scrobble.pref.MainPrefs
@@ -251,8 +252,10 @@ object Requesters {
                     resp.parseJsonBody<T>()
                 Result.success(body)
             } catch (e: SerializationException) {
-                val errorResponse = resp.parseJsonBody<ApiErrorResponse>()
-                throw ApiException(errorResponse.code, errorResponse.message)
+                val errorResponse = resp.parseApiErrorOrNull()
+                if (errorResponse != null)
+                    throw ApiException(errorResponse.code, errorResponse.message)
+                throw e
             }
         }
     } catch (e: CancellationException) {
@@ -278,8 +281,10 @@ object Requesters {
                     resp.parseJsonBody<T>()
                 Result.success(body)
             } catch (e: SerializationException) {
-                val errorResponse = resp.parseJsonBody<ApiErrorResponse>()
-                throw ApiException(errorResponse.code, errorResponse.message)
+                val errorResponse = resp.parseApiErrorOrNull()
+                if (errorResponse != null)
+                    throw ApiException(errorResponse.code, errorResponse.message)
+                throw e
             }
         }
     } catch (e: CancellationException) {
@@ -326,8 +331,10 @@ object Requesters {
                 )
                 Result.success(pr)
             } catch (e: SerializationException) {
-                val errorResponse = resp.parseJsonBody<ApiErrorResponse>()
-                throw ApiException(errorResponse.code, errorResponse.message)
+                val errorResponse = resp.parseApiErrorOrNull()
+                if (errorResponse != null)
+                    throw ApiException(errorResponse.code, errorResponse.message)
+                throw e
             }
         }
     } catch (e: CancellationException) {
@@ -358,6 +365,13 @@ object Requesters {
         return bodyAsChannel().toInputStream().use {
             Stuff.myJson.decodeFromStream<T>(it)
         }
+    }
+
+    suspend fun HttpResponse.parseApiErrorOrNull(): ApiErrorResponse? = try {
+        Stuff.myJson.parseToJsonElement(bodyAsText())
+            .toApiErrorResponseOrNull(Stuff.myJson)
+    } catch (_: SerializationException) {
+        null
     }
 
     inline fun <reified T> HttpRequestBuilder.setJsonBody(body: T) {

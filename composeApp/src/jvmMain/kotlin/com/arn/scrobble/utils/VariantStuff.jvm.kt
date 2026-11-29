@@ -33,6 +33,8 @@ actual val VariantStuff = object : VariantStuffInterface {
         setLastCheckTime = { }
     )
 
-    override val githubApiUrl: String =
+    override val githubApiUrl: String = if (DesktopStuff.IS_MACOS)
+        "https://api.github.com/repos/a23bc/pano-scrobbler/releases/latest"
+    else
         "https://api.github.com/repos/kawaiiDango/pano-scrobbler/releases/latest"
 }

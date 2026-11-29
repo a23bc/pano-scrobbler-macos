@@ -17,7 +17,7 @@ object LoginDestinations {
                 "",
             )
 
-            if (!PlatformStuff.isTv) {
+            if (!PlatformStuff.isTv && !PlatformStuff.isDesktop) {
 
                 val urlBuilder = URLBuilder("https://www.last.fm/api/auth")
                 urlBuilder.set {

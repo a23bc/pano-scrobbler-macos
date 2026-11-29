@@ -19,7 +19,12 @@ plugins {
 }
 
 val os = org.gradle.internal.os.OperatingSystem.current()!!
-val arch = System.getProperty("os.arch")!!
+val hostArch = System.getProperty("os.arch")!!
+val macosTargetArch = providers.gradleProperty("macos.targetArch")
+require(!macosTargetArch.isPresent || os.isMacOsX) {
+    "macos.targetArch is only supported when building on macOS"
+}
+val arch = macosTargetArch.orNull ?: hostArch
 
 val archAmd64 = arrayOf("amd64", "x86_64")
 val archArm64 = arrayOf("aarch64", "arm64")
@@ -29,7 +34,17 @@ val resourcesDirName = when {
     os.isLinux && arch in archArm64 -> "linux-arm64"
     os.isWindows && arch in archAmd64 -> "windows-x64"
     os.isWindows && arch in archArm64 -> "windows-arm64"
+    os.isMacOsX && arch in archAmd64 -> "macos-x64"
+    os.isMacOsX && arch in archArm64 -> "macos-arm64"
     else -> throw IllegalStateException("Unsupported platform: $os $arch")
+}
+val isMacosCrossBuild = os.isMacOsX && (arch in archArm64) != (hostArch in archArm64)
+
+if (isMacosCrossBuild) {
+    // Keep generated architecture constants and packaged files separate from host builds.
+    subprojects {
+        layout.buildDirectory.set(layout.projectDirectory.dir("build/cross-$resourcesDirName"))
+    }
 }
 
 extra.apply {
@@ -43,6 +58,8 @@ extra.apply {
     set("RESOURCES_DIR_NAME", resourcesDirName)
     set("IS_WINDOWS", os.isWindows)
     set("IS_LINUX", os.isLinux)
+    set("IS_MACOS", os.isMacOsX)
+    set("IS_MACOS_CROSS_BUILD", isMacosCrossBuild)
     set("IS_X64", arch in archAmd64)
     set("IS_ARM64", arch in archArm64)
 }
