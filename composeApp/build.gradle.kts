@@ -221,7 +221,6 @@ buildkonfig {
             .ifEmpty { librefmKey }
 
         val spotifyRefreshToken = localProperties.getProperty("spotify.refreshToken")
-            ?: throw IllegalStateException("spotify.refreshToken not found in local.properties")
 
         buildConfigField(
             STRING,
@@ -240,7 +239,7 @@ buildkonfig {
         buildConfigField(
             STRING,
             "SPOTIFY_REFRESH_TOKEN",
-            xor(spotifyRefreshToken, APP_ID),
+            spotifyRefreshToken?.let { xor(it, APP_ID) } ?: "",
             const = true
         )
 

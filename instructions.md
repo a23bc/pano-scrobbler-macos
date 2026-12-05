@@ -13,6 +13,7 @@ librefm.key=
 # If no separate secret was issued, leave this empty to use the API key.
 librefm.secret=
 # // https://developer.spotify.com/dashboard/
+# optional. Deezer will still work if missing
 spotify.refreshToken=<base64 encoded client_id:client_secret>
 ```
 
