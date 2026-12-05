@@ -1,6 +1,6 @@
 # macOS
 
-This is an unofficial community port maintained in the `a23bc/pano-scrobbler`
+This is an unofficial community port maintained in the `a23bc/pano-scrobbler-macos`
 fork. macOS is not an officially supported upstream platform; compatibility is
 still being tested and some features may be incomplete or behave unexpectedly.
 Packages from this fork are not Developer ID signed or notarized.

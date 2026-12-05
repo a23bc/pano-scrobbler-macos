@@ -11,7 +11,7 @@ class GithubReleasesTest {
             name = "Pano Scrobbler 4.47 macOS community build",
             body = "",
             published_at = "2026-11-29T00:00:00Z",
-            html_url = "https://github.com/a23bc/pano-scrobbler/releases/tag/447-macos",
+            html_url = "https://github.com/a23bc/pano-scrobbler-macos/releases/tag/447-macos",
             assets = emptyList(),
         )
 

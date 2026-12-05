@@ -30,7 +30,7 @@ The installer also has an "extract only, no install" mode for portable use.
 macOS 14 or later, on Apple Silicon or Intel. Build the app and DMG with
 [the macOS build instructions](desktopApp/macos/README.md). The DMG includes a Java runtime.
 
-[Download Apple Silicon (ARM64) DMG](https://github.com/a23bc/pano-scrobbler/releases/latest/download/pano-scrobbler-macos-arm64.dmg) · [Download Intel (x64) DMG](https://github.com/a23bc/pano-scrobbler/releases/latest/download/pano-scrobbler-macos-x64.dmg)
+[Download Apple Silicon (ARM64) DMG](https://github.com/a23bc/pano-scrobbler-macos/releases/latest/download/pano-scrobbler-macos-arm64.dmg) · [Download Intel (x64) DMG](https://github.com/a23bc/pano-scrobbler-macos/releases/latest/download/pano-scrobbler-macos-x64.dmg)
 
 **Unofficial community build:** the macOS port is maintained in this fork and is
 not an officially supported upstream platform. Compatibility is still being

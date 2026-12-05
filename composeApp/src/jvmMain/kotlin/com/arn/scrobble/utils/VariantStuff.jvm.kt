@@ -34,7 +34,7 @@ actual val VariantStuff = object : VariantStuffInterface {
     )
 
     override val githubApiUrl: String = if (DesktopStuff.IS_MACOS)
-        "https://api.github.com/repos/a23bc/pano-scrobbler/releases/latest"
+        "https://api.github.com/repos/a23bc/pano-scrobbler-macos/releases/latest"
     else
         "https://api.github.com/repos/kawaiiDango/pano-scrobbler/releases/latest"
 }
